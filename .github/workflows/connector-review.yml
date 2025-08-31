@@ -1,0 +1,45 @@
+name: Connector Review and Certification
+
+on:
+  pull_request:
+    paths:
+      - 'connectors/**'
+  workflow_dispatch:
+    inputs:
+      connector_name:
+        description: 'Connector to review'
+        required: true
+
+jobs:
+  automated-review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+          
+      - name: Install dependencies
+        run: |
+          pip install -r requirements-dev.txt
+          npm install -g @serverlesskit/cli
+          
+      - name: Code Quality Check
+        run: |
+          flake8 connectors/ --max-line-length=100
+          pylint connectors/ --disable=C0111
+          
+      - name: Security Scan
+        run: |
+          bandit -r connectors/ -f json -o security-report.json
+          safety check -r requirements.txt
+          
+      - name: Test Coverage
+        run: |
+          pytest connectors/ --cov=connectors --cov-report=json
+          
+      - name: Validate Connector
+        run: |
+          sk connector validate ${{ github.event.inputs.connector_name || 'all' }}
